@@ -21,7 +21,9 @@ jobs:
           family=$(sysctl -n hw.cpufamily)
           export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
           test -d "$DEVELOPER_DIR"
-          cc=$(xcrun --find clang)
+          cc=$(xcrun --sdk macosx --find clang)
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
+          test -f "$sdk/usr/include/stdio.h"
           {
             printf 'CPU: %s; family: %s\n' "$brand" "$family"
             printf 'Image: %s %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
@@ -39,7 +41,7 @@ jobs:
             echo "Unexpected CPU family; stopping before timing."
             exit 1
           fi
-          printf 'DEVELOPER_DIR=%s\nCC=%s\n' "$DEVELOPER_DIR" "$cc" >> "$GITHUB_ENV"
+          printf 'DEVELOPER_DIR=%s\nCC=%s\nSDKROOT=%s\n' "$DEVELOPER_DIR" "$cc" "$sdk" >> "$GITHUB_ENV"
       - name: Verify and benchmark identical function bodies
         working-directory: weekday
         run: |
