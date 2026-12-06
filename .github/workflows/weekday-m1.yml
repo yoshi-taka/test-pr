@@ -1,0 +1,55 @@
+name: Weekday M1 VM screening
+on:
+  push:
+    branches: ['bench/weekday-m1-screening']
+    paths: ['.github/workflows/weekday-m1.yml']
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require the M1 VM and record the toolchain
+        working-directory: weekday
+        run: |
+          set -euo pipefail
+          brand=$(sysctl -n machdep.cpu.brand_string)
+          family=$(sysctl -n hw.cpufamily)
+          export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          test -d "$DEVELOPER_DIR"
+          cc=$(xcrun --find clang)
+          {
+            printf 'CPU: %s; family: %s\n' "$brand" "$family"
+            printf 'Image: %s %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            uname -m
+            sw_vers
+            "$cc" --version
+          } | tee hardware.txt
+          test "$(uname -m)" = arm64
+          case "$brand" in
+            'Apple M1'|'Apple M1 (Virtual)') ;;
+            *) echo "Not a base M1. Stopping before timing."; exit 1 ;;
+          esac
+          test "$family" -eq 458787763
+          printf 'DEVELOPER_DIR=%s\nCC=%s\n' "$DEVELOPER_DIR" "$cc" >> "$GITHUB_ENV"
+      - name: Verify and benchmark identical function bodies
+        working-directory: weekday
+        run: |
+          set -euo pipefail
+          python3 verify_bounds.py
+          python3 -u run.py 2> >(tee vectorization.txt >&2) | tee results.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: weekday-m1-vm-results
+          path: |
+            weekday/hardware.txt
+            weekday/results.txt
+            weekday/measurements.tsv
+            weekday/vectorization.txt
+          if-no-files-found: warn
+          retention-days: 7
