@@ -34,7 +34,11 @@ jobs:
             'Apple M1'|'Apple M1 (Virtual)') ;;
             *) echo "Not a base M1. Stopping before timing."; exit 1 ;;
           esac
-          test "$family" -eq 458787763
+          # GitHub's arm64 VM can mask hw.cpufamily; accept zero only for its M1 VM brand.
+          if [[ "$family" != 458787763 && ! ( "$family" == 0 && "$brand" == 'Apple M1 (Virtual)' ) ]]; then
+            echo "Unexpected CPU family; stopping before timing."
+            exit 1
+          fi
           printf 'DEVELOPER_DIR=%s\nCC=%s\n' "$DEVELOPER_DIR" "$cc" >> "$GITHUB_ENV"
       - name: Verify and benchmark identical function bodies
         working-directory: weekday
